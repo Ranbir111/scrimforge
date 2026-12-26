@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Crosshair, Loader2, LogIn } from "lucide-react";
@@ -15,8 +15,15 @@ import { Navbar } from "@/components/layout/navbar";
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function getSafeNext(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+}
+
+function LoginFormInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const safeNext = getSafeNext(searchParams.get("next"));
   const { refreshAuth } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,7 +50,9 @@ export default function LoginPage() {
       }
       await refreshAuth();
       toast.success(`Welcome back, ${json.data.user.freeFireIgn}!`);
-      if (json.data.user.role === "admin") {
+      if (safeNext) {
+        router.push(safeNext);
+      } else if (json.data.user.role === "admin") {
         router.push("/admin");
       } else {
         router.push("/dashboard");
@@ -57,10 +66,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07080d]">
-      <Navbar />
-      <main className="mx-auto flex max-w-md flex-col justify-center px-4 py-16">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#10141e] p-6 sm:p-8">
+    <div className="rounded-2xl border border-white/[0.08] bg-[#10141e] p-6 sm:p-8">
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#00ff88]/35 bg-[#00ff88]/10 text-[#00ff88]">
               <Crosshair className="h-6 w-6" />
@@ -130,13 +136,24 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-sm text-[#98a2b3]">
             New to SCRIMFORGE?{" "}
             <Link
-              href="/register"
+              href={safeNext ? `/register?next=${encodeURIComponent(safeNext)}` : "/register"}
               className="font-semibold text-[#00ff88] hover:underline"
             >
               Create Player Account
             </Link>
           </p>
-        </div>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <div className="min-h-screen bg-[#07080d]">
+      <Navbar />
+      <main className="mx-auto flex max-w-md flex-col justify-center px-4 py-16">
+        <Suspense fallback={<div className="h-96 rounded-2xl border border-white/[0.08] bg-[#10141e]" />}>
+          <LoginFormInner />
+        </Suspense>
       </main>
     </div>
   );

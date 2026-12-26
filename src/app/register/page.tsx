@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
@@ -15,8 +15,15 @@ import { Navbar } from "@/components/layout/navbar";
 
 type RegisterForm = z.input<typeof registerSchema>;
 
-export default function RegisterPage() {
+function getSafeNext(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+}
+
+function RegisterFormInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const safeNext = getSafeNext(searchParams.get("next"));
   const { refreshAuth } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
@@ -48,7 +55,7 @@ export default function RegisterPage() {
           ? "Account created! Verification email sent — check your inbox."
           : "Account created! Use the banner in your dashboard to verify your email."
       );
-      router.push("/dashboard");
+      router.push(safeNext || "/dashboard");
       router.refresh();
     } catch {
       toast.error("Network error while creating account.");
@@ -58,10 +65,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07080d]">
-      <Navbar />
-      <main className="mx-auto max-w-2xl px-4 py-12">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#10141e] p-6 sm:p-8">
+    <div className="rounded-2xl border border-white/[0.08] bg-[#10141e] p-6 sm:p-8">
           <div className="mb-6 text-center">
             <h1 className="font-display text-3xl font-bold text-white">
               Player Registration
@@ -158,11 +162,25 @@ export default function RegisterPage() {
 
           <p className="mt-6 text-center text-sm text-[#98a2b3]">
             Already registered?{" "}
-            <Link href="/login" className="font-semibold text-[#00ff88] hover:underline">
+            <Link
+              href={safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login"}
+              className="font-semibold text-[#00ff88] hover:underline"
+            >
               Sign In
             </Link>
           </p>
-        </div>
+    </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <div className="min-h-screen bg-[#07080d]">
+      <Navbar />
+      <main className="mx-auto max-w-2xl px-4 py-12">
+        <Suspense fallback={<div className="h-[520px] rounded-2xl border border-white/[0.08] bg-[#10141e]" />}>
+          <RegisterFormInner />
+        </Suspense>
       </main>
     </div>
   );

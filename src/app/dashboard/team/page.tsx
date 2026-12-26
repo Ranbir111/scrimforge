@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Check,
   CheckCircle2,
+  Copy,
   Crown,
+  Link2,
   Loader2,
   LogOut,
   Search,
@@ -15,7 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 import { useAuth } from "@/components/providers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +32,18 @@ interface Member {
   freeFireIgn: string;
   freeFireUid: string;
   profileImage: string;
+}
+
+interface InviteLinkItem {
+  id: string;
+  token: string;
+  url: string;
+  role: "main" | "substitute";
+  maxUses: number;
+  usesCount: number;
+  isActive: boolean;
+  expiresAt: string;
+  createdAt: string;
 }
 
 interface MyTeamResponse {
@@ -66,9 +81,11 @@ interface MyTeamResponse {
 interface SearchPlayer {
   id: string;
   username: string;
+  fullName: string;
   freeFireIgn: string;
   freeFireUid: string;
   hasTeam: boolean;
+  alreadyInvited: boolean;
 }
 
 export default function MyTeamPage() {
@@ -77,19 +94,58 @@ export default function MyTeamPage() {
   const [loading, setLoading] = useState(true);
 
   // Create team form
-  const [createForm, setCreateForm] = useState({ name: "", tag: "", description: "", logo: "" });
+  const [createForm, setCreateForm] = useState({
+    name: "",
+    tag: "",
+    description: "",
+    logo: "",
+  });
   const [creating, setCreating] = useState(false);
 
   // Edit team form
   const [editMode, setEditMode] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", tag: "", description: "", logo: "" });
+  const [editForm, setEditForm] = useState({
+    name: "",
+    tag: "",
+    description: "",
+    logo: "",
+  });
 
-  // Invite form
+  // Invite tabs: search vs shareable link
+  const [inviteTab, setInviteTab] = useState<"search" | "link">("search");
+
+  // Invite by search state
   const [inviteId, setInviteId] = useState("");
   const [inviteRole, setInviteRole] = useState<"main" | "substitute">("main");
+  const [inviteMessage, setInviteMessage] = useState("");
   const [inviting, setInviting] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchPlayer[]>([]);
+  const [searchDone, setSearchDone] = useState(false);
+
+  // Invite by link state
+  const [inviteLinks, setInviteLinks] = useState<InviteLinkItem[]>([]);
+  const [linkRole, setLinkRole] = useState<"main" | "substitute">("main");
+  const [linkMaxUses, setLinkMaxUses] = useState(3);
+  const [linkDays, setLinkDays] = useState(7);
+  const [creatingLink, setCreatingLink] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
   const [uploading, setUploading] = useState(false);
+
+  const loadInviteLinks = useCallback(async (teamId: string) => {
+    try {
+      const res = await fetch(`/api/teams/${teamId}/invite-links`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setInviteLinks(json.data.links || []);
+      }
+    } catch {
+      // silent
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,30 +161,47 @@ export default function MyTeamPage() {
             description: json.data.team.description || "",
             logo: json.data.team.logo || "",
           });
+          if (json.data.team.isCaptain) {
+            void loadInviteLinks(json.data.team.id);
+          }
         }
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadInviteLinks]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
-    if (inviteId.trim().length < 2) {
+    const q = inviteId.trim();
+    if (q.length < 2 || !data?.team?.id) {
       setSearchResults([]);
+      setSearchDone(false);
+      setSearching(false);
       return;
     }
+    setSearching(true);
     const t = setTimeout(() => {
-      fetch(`/api/players/search?q=${encodeURIComponent(inviteId.trim())}`)
+      fetch(
+        `/api/players/search?q=${encodeURIComponent(q)}&teamId=${data.team!.id}`,
+        { cache: "no-store" }
+      )
         .then((r) => r.json())
-        .then((j) => setSearchResults(j.data?.players || []))
-        .catch(() => {});
+        .then((j) => {
+          setSearchResults(j.data?.players || []);
+          setSearchDone(true);
+        })
+        .catch(() => {
+          setSearchResults([]);
+          setSearchDone(true);
+        })
+        .finally(() => setSearching(false));
     }, 250);
     return () => clearTimeout(t);
-  }, [inviteId]);
+  }, [inviteId, data?.team?.id]);
 
   const handleLogoUpload = async (file: File, target: "create" | "edit") => {
     setUploading(true);
@@ -200,7 +273,11 @@ export default function MyTeamPage() {
       const res = await fetch(`/api/teams/${data.team.id}/invitations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, role: inviteRole }),
+        body: JSON.stringify({
+          identifier,
+          role: inviteRole,
+          message: inviteMessage.trim(),
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -209,7 +286,9 @@ export default function MyTeamPage() {
       }
       toast.success(`Invitation sent to @${json.data.invitation.invitedUser.username}!`);
       setInviteId("");
+      setInviteMessage("");
       setSearchResults([]);
+      setSearchDone(false);
       await load();
     } finally {
       setInviting(false);
@@ -225,6 +304,67 @@ export default function MyTeamPage() {
     if (res.ok) {
       toast.success("Invitation cancelled.");
       await load();
+    }
+  };
+
+  const handleGenerateLink = async () => {
+    if (!data?.team) return;
+    setCreatingLink(true);
+    try {
+      const res = await fetch(`/api/teams/${data.team.id}/invite-links`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role: linkRole,
+          maxUses: linkMaxUses,
+          expiresInDays: linkDays,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || "Could not create invite link.");
+        return;
+      }
+      const created: InviteLinkItem = json.data.link;
+      setInviteLinks((prev) => [created, ...prev]);
+      try {
+        await navigator.clipboard.writeText(created.url);
+        setCopiedId(created.id);
+        setTimeout(() => setCopiedId(null), 2000);
+        toast.success("Invite link created and copied to clipboard!");
+      } catch {
+        toast.success("Invite link created!");
+      }
+    } finally {
+      setCreatingLink(false);
+    }
+  };
+
+  const handleCopyLink = async (item: InviteLinkItem) => {
+    try {
+      await navigator.clipboard.writeText(item.url);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId(null), 2000);
+      toast.success("Invite link copied!");
+    } catch {
+      toast.error("Could not copy link. Copy it manually from the box.");
+    }
+  };
+
+  const handleRevokeLink = async (linkId: string) => {
+    if (!data?.team) return;
+    const res = await fetch(
+      `/api/teams/${data.team.id}/invite-links/${linkId}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      toast.success("Invite link revoked.");
+      setInviteLinks((prev) =>
+        prev.map((l) => (l.id === linkId ? { ...l, isActive: false } : l))
+      );
+    } else {
+      const json = await res.json();
+      toast.error(json.error || "Could not revoke link.");
     }
   };
 
@@ -338,6 +478,7 @@ export default function MyTeamPage() {
   }
 
   const { team, invitations, history } = data;
+  const activeLinks = inviteLinks.filter((l) => l.isActive);
 
   return (
     <div className="space-y-6">
@@ -425,7 +566,9 @@ export default function MyTeamPage() {
         {/* Roster */}
         <Card>
           <CardHeader>
-            <CardTitle>Main Squad ({team.mainPlayers.length}/4) & Subs ({team.substitutes.length}/2)</CardTitle>
+            <CardTitle>
+              Main Squad ({team.mainPlayers.length}/4) & Subs ({team.substitutes.length}/2)
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {team.mainPlayers.map((p) => {
@@ -476,86 +619,310 @@ export default function MyTeamPage() {
           </CardContent>
         </Card>
 
-        {/* Captain Invite Panel */}
+        {/* Captain Invite Panel: Search & Shareable Link */}
         {team.isCaptain && (
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <UserPlus className="h-5 w-5 text-[#00ff88]" /> Invite Players
-              </CardTitle>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <UserPlus className="h-5 w-5 text-[#00ff88]" /> Invite Players
+                </CardTitle>
+                <div className="inline-flex rounded-lg border border-white/10 bg-[#0a0d14] p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setInviteTab("search")}
+                    className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+                      inviteTab === "search"
+                        ? "bg-[#00ff88]/15 text-[#00ff88]"
+                        : "text-[#98a2b3] hover:text-white"
+                    }`}
+                  >
+                    <Search className="h-3.5 w-3.5" /> Search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInviteTab("link")}
+                    className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+                      inviteTab === "link"
+                        ? "bg-[#00b4ff]/15 text-[#38bdf8]"
+                        : "text-[#98a2b3] hover:text-white"
+                    }`}
+                  >
+                    <Link2 className="h-3.5 w-3.5" /> Invite Link
+                    {activeLinks.length > 0 && (
+                      <span className="rounded-full bg-[#00b4ff]/25 px-1.5 text-[10px] text-[#38bdf8]">
+                        {activeLinks.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
             </CardHeader>
+
             <CardContent className="space-y-4">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
-                  <input
-                    className="sf-input pl-9"
-                    placeholder="Username or Free Fire UID..."
-                    value={inviteId}
-                    onChange={(e) => setInviteId(e.target.value)}
-                  />
-                </div>
-                <select
-                  className="sf-input sm:w-36"
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as "main" | "substitute")}
-                >
-                  <option value="main">Main Squad</option>
-                  <option value="substitute">Substitute</option>
-                </select>
-                <Button onClick={() => handleInvite()} disabled={inviting || !inviteId.trim()}>
-                  {inviting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Invite"}
-                </Button>
-              </div>
-
-              {searchResults.length > 0 && (
-                <div className="rounded-xl border border-white/10 bg-[#0a0d14] divide-y divide-white/[0.06]">
-                  {searchResults.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between px-3 py-2 text-xs">
-                      <div>
-                        <span className="font-semibold text-white">{p.freeFireIgn}</span>
-                        <span className="ml-2 text-[#98a2b3]">@{p.username} · {p.freeFireUid}</span>
+              {inviteTab === "search" ? (
+                <>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <div className="relative min-w-0 flex-1">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+                        <input
+                          className="sf-input pl-9 pr-8"
+                          placeholder="Search username, IGN, name, or UID..."
+                          value={inviteId}
+                          onChange={(e) => setInviteId(e.target.value)}
+                        />
+                        {searching && (
+                          <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[#00ff88]" />
+                        )}
                       </div>
-                      {p.hasTeam ? (
-                        <Badge variant="muted">In Team</Badge>
-                      ) : (
-                        <Button size="sm" variant="secondary" onClick={() => handleInvite(p.username)}>
-                          Send Invite
-                        </Button>
-                      )}
+                      <select
+                        className="sf-input sm:w-36 shrink-0"
+                        value={inviteRole}
+                        onChange={(e) =>
+                          setInviteRole(e.target.value as "main" | "substitute")
+                        }
+                      >
+                        <option value="main">Main Squad</option>
+                        <option value="substitute">Substitute</option>
+                      </select>
                     </div>
-                  ))}
-                </div>
-              )}
-
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#98a2b3]">
-                  Pending Outgoing Invitations ({invitations.length})
-                </p>
-                {invitations.length === 0 ? (
-                  <p className="text-xs text-[#667085]">No pending invitations.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {invitations.map((inv) => (
-                      <div key={inv.id} className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#0a0d14] p-2.5 text-xs">
-                        <div>
-                          <span className="font-semibold text-white">{inv.invitedUser.freeFireIgn}</span>
-                          <span className="ml-2 text-[#98a2b3]">@{inv.invitedUser.username}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="amber">{inv.role}</Badge>
-                          <button
-                            onClick={() => handleCancelInvite(inv.id)}
-                            className="text-rose-400 hover:underline cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                    <div className="flex gap-2">
+                      <input
+                        className="sf-input flex-1 text-xs"
+                        placeholder="Optional message (e.g. Need an IGL for tonight's scrim)"
+                        value={inviteMessage}
+                        maxLength={240}
+                        onChange={(e) => setInviteMessage(e.target.value)}
+                      />
+                      <Button
+                        onClick={() => handleInvite()}
+                        disabled={inviting || !inviteId.trim()}
+                      >
+                        {inviting ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "Invite"
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {searchResults.length > 0 ? (
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-white/10 bg-[#0a0d14] divide-y divide-white/[0.06]">
+                      {searchResults.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-white">
+                              {p.freeFireIgn}
+                              <span className="ml-1.5 font-normal text-[#667085]">
+                                ({p.fullName})
+                              </span>
+                            </p>
+                            <p className="truncate text-[#98a2b3]">
+                              @{p.username} · UID {p.freeFireUid}
+                            </p>
+                          </div>
+                          {p.hasTeam ? (
+                            <Badge variant="muted">In Team</Badge>
+                          ) : p.alreadyInvited ? (
+                            <Badge variant="amber">Invited</Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={inviting}
+                              onClick={() => handleInvite(p.username)}
+                            >
+                              Send Invite
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : searchDone && inviteId.trim().length >= 2 && !searching ? (
+                    <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0d14] px-4 py-3 text-center text-xs text-[#98a2b3]">
+                      No players matched &ldquo;{inviteId.trim()}&rdquo;. You can also switch to{" "}
+                      <button
+                        type="button"
+                        onClick={() => setInviteTab("link")}
+                        className="font-semibold text-[#38bdf8] hover:underline cursor-pointer"
+                      >
+                        Invite Link
+                      </button>{" "}
+                      to share a join link on Discord or WhatsApp.
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#98a2b3]">
+                      Pending Outgoing Invitations ({invitations.length})
+                    </p>
+                    {invitations.length === 0 ? (
+                      <p className="text-xs text-[#667085]">No pending invitations.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {invitations.map((inv) => (
+                          <div
+                            key={inv.id}
+                            className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#0a0d14] p-2.5 text-xs"
+                          >
+                            <div>
+                              <span className="font-semibold text-white">
+                                {inv.invitedUser.freeFireIgn}
+                              </span>
+                              <span className="ml-2 text-[#98a2b3]">
+                                @{inv.invitedUser.username}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="amber">{inv.role}</Badge>
+                              <button
+                                onClick={() => handleCancelInvite(inv.id)}
+                                className="text-rose-400 hover:underline cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-[#98a2b3]">
+                    Generate a shareable link for Discord, WhatsApp, or Telegram. Anyone with the link can sign in or register and join your squad automatically.
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="sf-label">Role</label>
+                      <select
+                        className="sf-input text-xs"
+                        value={linkRole}
+                        onChange={(e) =>
+                          setLinkRole(e.target.value as "main" | "substitute")
+                        }
+                      >
+                        <option value="main">Main Squad</option>
+                        <option value="substitute">Substitute</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="sf-label">Max Uses</label>
+                      <select
+                        className="sf-input text-xs"
+                        value={linkMaxUses}
+                        onChange={(e) => setLinkMaxUses(Number(e.target.value))}
+                      >
+                        {[1, 2, 3, 4, 5, 6].map((n) => (
+                          <option key={n} value={n}>
+                            {n} {n === 1 ? "player" : "players"}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="sf-label">Expires In</label>
+                      <select
+                        className="sf-input text-xs"
+                        value={linkDays}
+                        onChange={(e) => setLinkDays(Number(e.target.value))}
+                      >
+                        <option value={1}>1 day</option>
+                        <option value={7}>7 days</option>
+                        <option value={30}>30 days</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <Button
+                    className="w-full"
+                    variant="secondary"
+                    onClick={handleGenerateLink}
+                    disabled={creatingLink}
+                  >
+                    {creatingLink ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Link2 className="h-4 w-4" />
+                    )}
+                    Generate & Copy Invite Link
+                  </Button>
+
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#98a2b3]">
+                      Active & Recent Links ({inviteLinks.length})
+                    </p>
+                    {inviteLinks.length === 0 ? (
+                      <p className="text-xs text-[#667085]">
+                        No invite links generated yet.
+                      </p>
+                    ) : (
+                      <div className="max-h-56 space-y-2 overflow-y-auto">
+                        {inviteLinks.map((l) => (
+                          <div
+                            key={l.id}
+                            className={`rounded-xl border p-3 text-xs ${
+                              l.isActive
+                                ? "border-white/[0.08] bg-[#0a0d14]"
+                                : "border-white/[0.04] bg-[#0a0d14]/50 opacity-60"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant={l.isActive ? "neon" : "muted"}>
+                                  {l.isActive ? "Active" : "Inactive"}
+                                </Badge>
+                                <Badge variant="blue">{l.role}</Badge>
+                                <span className="text-[#98a2b3]">
+                                  {l.usesCount}/{l.maxUses} used
+                                </span>
+                              </div>
+                              {l.isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevokeLink(l.id)}
+                                  className="text-rose-400 hover:underline cursor-pointer"
+                                >
+                                  Revoke
+                                </button>
+                              )}
+                            </div>
+                            <div className="mt-2 flex items-center gap-2">
+                              <input
+                                readOnly
+                                value={l.url}
+                                onFocus={(e) => e.target.select()}
+                                className="flex-1 truncate rounded-lg border border-white/10 bg-[#10141e] px-2.5 py-1.5 font-mono text-[11px] text-[#cbd5e1] outline-none"
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleCopyLink(l)}
+                              >
+                                {copiedId === l.id ? (
+                                  <Check className="h-3.5 w-3.5 text-[#00ff88]" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </div>
+                            <p className="mt-1.5 text-[10px] text-[#667085]">
+                              Expires {formatDateTime(l.expiresAt)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
         )}
@@ -598,4 +965,3 @@ export default function MyTeamPage() {
     </div>
   );
 }
-

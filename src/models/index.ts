@@ -1,6 +1,7 @@
 export { User } from "./User";
 export { Team } from "./Team";
 export { TeamInvitation } from "./TeamInvitation";
+export { TeamInviteLink } from "./TeamInviteLink";
 export { TeamMembership } from "./TeamMembership";
 export { ScoringConfiguration } from "./ScoringConfiguration";
 export { Scrim } from "./Scrim";
