@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { fail, handleApiError, ok } from "@/lib/api";
 import { connectDB } from "@/lib/db";
@@ -12,7 +13,7 @@ import {
   sha256,
 } from "@/lib/security";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
     const user = await requireAuth();
 
@@ -56,7 +57,7 @@ export async function POST() {
     user.emailVerifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await user.save();
 
-    const verifyUrl = buildAppUrl(`/verify-email?token=${verifyToken}`);
+    const verifyUrl = buildAppUrl(`/verify-email?token=${verifyToken}`, request);
     const mailResult = await sendEmail({
       to: user.email,
       subject: "Verify your SCRIMFORGE account",

@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
       await user.save();
 
-      resetUrl = buildAppUrl(`/reset-password?token=${token}`);
+      resetUrl = buildAppUrl(`/reset-password?token=${token}`, request);
       const mailResult = await sendEmail({
         to: user.email,
         subject: "Reset your SCRIMFORGE password",

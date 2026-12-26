@@ -167,10 +167,80 @@ export async function sendEmail(payload: EmailPayload): Promise<EmailSendResult>
   };
 }
 
-export function buildAppUrl(path: string): string {
+const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const SAFE_HOST_RE = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/;
+
+function getOriginFromRequest(request?: Request): string | null {
+  if (!request) return null;
+
+  const rawHost =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host")?.trim() ||
+    "";
+
+  if (rawHost && SAFE_HOST_RE.test(rawHost)) {
+    const rawProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    const proto =
+      rawProto === "http" || rawProto === "https"
+        ? rawProto
+        : LOCAL_HOST_RE.test(rawHost)
+        ? "http"
+        : "https";
+    return `${proto}://${rawHost}`;
+  }
+
+  try {
+    const parsed = new URL(request.url);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.origin;
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return null;
+}
+
+function getConfiguredNonLocalOrigin(): string | null {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  if (!configured) return null;
+  try {
+    const parsed = new URL(configured);
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      !LOCAL_HOST_RE.test(parsed.host)
+    ) {
+      return parsed.origin;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+}
+
+/**
+ * Resolves the public app base URL automatically:
+ * 1. Explicit non-localhost NEXT_PUBLIC_APP_URL (safest in production).
+ * 2. Live request domain via x-forwarded-host / host / x-forwarded-proto (works on any domain or port).
+ * 3. Platform env vars (VERCEL_PROJECT_PRODUCTION_URL / VERCEL_URL).
+ * 4. Configured NEXT_PUBLIC_APP_URL (e.g. localhost) or http://localhost:3000.
+ */
+export function buildAppUrl(path: string, request?: Request): string {
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const vercelPreview = process.env.VERCEL_URL?.trim();
+  const envOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+
   const base =
-    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+    getConfiguredNonLocalOrigin() ||
+    getOriginFromRequest(request) ||
+    (vercelProd ? `https://${vercelProd.replace(/\/$/, "")}` : "") ||
+    (vercelPreview ? `https://${vercelPreview.replace(/\/$/, "")}` : "") ||
+    envOrigin ||
     "http://localhost:3000";
+
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 

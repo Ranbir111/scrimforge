@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
       link: "/dashboard",
     });
 
-    const verifyUrl = buildAppUrl(`/verify-email?token=${verifyToken}`);
+    const verifyUrl = buildAppUrl(`/verify-email?token=${verifyToken}`, request);
     const mailResult = await sendEmail({
       to: user.email,
       subject: "Verify your SCRIMFORGE account",
