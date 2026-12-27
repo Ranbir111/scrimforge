@@ -1,8 +1,22 @@
+import type { Metadata } from "next";
 import { CheckCircle2, ShieldCheck, SlidersHorizontal, Trophy } from "lucide-react";
 import { DEFAULT_PLACEMENT_POINTS } from "@/lib/constants";
+import { buildMetadata } from "@/lib/seo";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+export const metadata: Metadata = buildMetadata({
+  title: "About Free Fire Scrims & Tournament Rules",
+  description:
+    "Learn how SCRIMFORGE powers competitive Free Fire scrims and Free Fire tournaments with verified 4-player rosters, Standard & Custom scoring engines, and official point tables.",
+  path: "/about",
+  keywords: [
+    "free fire scrim rules",
+    "free fire tournament scoring system",
+    "free fire battle royale points",
+  ],
+});
 
 export default function AboutPage() {
   return (

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Rajdhani } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { getSiteUrl, PRIMARY_KEYWORDS, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
 
 const inter = Inter({
@@ -17,9 +18,40 @@ const rajdhani = Rajdhani({
 });
 
 export const metadata: Metadata = {
-  title: "SCRIMFORGE — Free Fire Scrim & Esports Tournament Platform",
+  metadataBase: new URL(getSiteUrl()),
+  title: {
+    default: `${SITE_NAME} — Free Fire Scrim & Free Fire Tournaments Platform`,
+    template: `%s | ${SITE_NAME} Free Fire Scrims`,
+  },
   description:
-    "Create your squad, register for competitive Free Fire scrims, track verified match results, and climb official point tables.",
+    "Join competitive Free Fire scrims and Free Fire tournaments on SCRIMFORGE. Form your 4-player squad, register in one click, access custom rooms, and track verified point tables.",
+  keywords: PRIMARY_KEYWORDS,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — Free Fire Scrim & Free Fire Tournaments Platform`,
+    description:
+      "Compete in daily Free Fire scrims and official Free Fire tournaments. Verified squads, private custom room IDs, and live published point tables.",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — Free Fire Scrim & Free Fire Tournaments`,
+    description:
+      "Build your Free Fire squad, join competitive scrims, and climb verified tournament point tables.",
+  },
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION
+      ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+      : {}),
+    ...(process.env.BING_SITE_VERIFICATION
+      ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }
+      : {}),
+  },
 };
 
 export default function RootLayout({

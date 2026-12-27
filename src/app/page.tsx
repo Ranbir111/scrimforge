@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
   Calendar,
   Crosshair,
   Flame,
+  HelpCircle,
   MapPin,
   Megaphone,
   Shield,
@@ -14,11 +16,13 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { JsonLd } from "@/components/seo/json-ld";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TeamAvatar } from "@/components/ui/misc";
 import { connectDB } from "@/lib/db";
+import { buildMetadata, getSiteUrl } from "@/lib/seo";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Announcement } from "@/models/Announcement";
 import { Match } from "@/models/Match";
@@ -26,6 +30,32 @@ import { Scrim } from "@/models/Scrim";
 import { ScrimRegistration } from "@/models/ScrimRegistration";
 import { Team } from "@/models/Team";
 import { User } from "@/models/User";
+
+export const metadata: Metadata = buildMetadata({
+  title: "SCRIMFORGE — Free Fire Scrim & Free Fire Tournaments Platform",
+  description:
+    "Join daily Free Fire scrims and competitive Free Fire tournaments. Create your 4-player squad, register in one click, unlock custom room IDs, and view official point tables.",
+  path: "/",
+});
+
+const HOMEPAGE_FAQS = [
+  {
+    q: "How do I join a Free Fire scrim on SCRIMFORGE?",
+    a: "Create a player account with your Free Fire IGN and UID, form or join a 4-player squad, and have your team captain register the entire roster for any open Free Fire scrim.",
+  },
+  {
+    q: "How are Free Fire tournaments scored?",
+    a: "Every Free Fire tournament uses either Standard Free Fire Battle Royale scoring (1st = 12 pts, 1 kill = 1 pt) or a Custom Scoring ruleset configured per tournament, with automatic tie-breakers.",
+  },
+  {
+    q: "Where do we get the Free Fire custom room ID and password?",
+    a: "Once your squad registration is approved, the private Room ID and password unlock securely inside your Match Schedule dashboard at the scheduled release time.",
+  },
+  {
+    q: "Can we export Free Fire tournament point tables?",
+    a: "Yes. Every published match and overall Free Fire tournament point table can be exported to PDF or CSV directly from the Point Tables page.",
+  },
+];
 
 export const dynamic = "force-dynamic";
 
@@ -130,9 +160,48 @@ async function loadHomeData() {
 
 export default async function HomePage() {
   const data = await loadHomeData();
+  const siteUrl = getSiteUrl();
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${siteUrl}/#organization`,
+        name: "SCRIMFORGE",
+        url: siteUrl,
+        description:
+          "Competitive Free Fire scrim and Free Fire tournaments management platform.",
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${siteUrl}/#website`,
+        url: siteUrl,
+        name: "SCRIMFORGE — Free Fire Scrim & Free Fire Tournaments",
+        publisher: { "@id": `${siteUrl}/#organization` },
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${siteUrl}/scrims?search={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: HOMEPAGE_FAQS.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: f.a,
+          },
+        })),
+      },
+    ],
+  };
 
   return (
     <div className="min-h-screen bg-[#07080d]">
+      <JsonLd data={jsonLd} />
       <Navbar />
 
       {/* HERO BANNER */}
@@ -144,7 +213,7 @@ export default async function HomePage() {
           <div className="mx-auto max-w-4xl text-center">
             <Badge variant="neon" className="mb-6 px-3.5 py-1">
               <Flame className="h-3.5 w-3.5" />
-              Official Free Fire Esports Scrim Platform
+              Official Free Fire Scrim &amp; Free Fire Tournaments Platform
             </Badge>
             <h1 className="font-display text-5xl font-bold uppercase tracking-tight text-white sm:text-7xl lg:text-8xl leading-[0.95]">
               DOMINATE THE{" "}
@@ -462,6 +531,37 @@ export default async function HomePage() {
               <p className="mt-2 text-sm text-[#98a2b3]">{item.desc}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* FREE FIRE SCRIM & TOURNAMENTS FAQ (SEO) */}
+      <section className="border-t border-white/[0.06] bg-[#0b0e15]/50">
+        <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
+          <div className="mb-10 text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#38bdf8]">
+              Players &amp; Captains Guide
+            </p>
+            <h2 className="mt-1 font-display text-3xl font-bold text-white sm:text-4xl">
+              Free Fire Scrim &amp; Tournament FAQ
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {HOMEPAGE_FAQS.map((item) => (
+              <div
+                key={item.q}
+                className="rounded-2xl border border-white/[0.08] bg-[#10141e] p-5"
+              >
+                <h3 className="flex items-start gap-2 font-display text-lg font-bold text-white">
+                  <HelpCircle className="mt-1 h-4 w-4 shrink-0 text-[#00ff88]" />
+                  {item.q}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#98a2b3]">
+                  {item.a}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
