@@ -38,6 +38,7 @@ interface ScrimDetailPayload {
     registrationDeadline: string;
     matchStartTime: string;
     numberOfMatches: number;
+    minTeamSlots: number;
     maxTeamSlots: number;
     approvedCount: number;
     pendingCount: number;
@@ -46,6 +47,8 @@ interface ScrimDetailPayload {
     prizePool: number;
     rules: string;
     status: string;
+    startMode?: "auto" | "manual";
+    cancellationReason?: string;
     requireApproval: boolean;
     scoringMode: "standard" | "custom";
     scoringConfigSnapshot: ScoringConfigSnapshot;
@@ -177,12 +180,19 @@ export default function ScrimDetailPage() {
 
   const { scrim, matches, approvedTeams, myRegistration, overallPointTable } = data;
   const deadlinePassed = new Date() > new Date(scrim.registrationDeadline);
+  const startMatch = /^(\d{1,2}):(\d{2})/.exec(scrim.matchStartTime || "");
+  const startAt = new Date(scrim.date);
+  if (startMatch) {
+    startAt.setHours(Number(startMatch[1]), Number(startMatch[2]), 0, 0);
+  }
+  const hasStarted = new Date() >= startAt;
   const canCaptainRegister =
     Boolean(user) &&
     Boolean(team?.isCaptain) &&
     team?.eligible &&
     scrim.status === "registration_open" &&
     !deadlinePassed &&
+    !hasStarted &&
     scrim.availableSlots > 0 &&
     !myRegistration;
 
@@ -199,6 +209,9 @@ export default function ScrimDetailPage() {
                   {scrim.scrimCode}
                 </span>
                 <StatusBadge status={scrim.status} />
+                <Badge variant={scrim.startMode === "manual" ? "muted" : "neon"}>
+                  {scrim.startMode === "manual" ? "Manual Start" : "Auto Start"}
+                </Badge>
                 <StatusBadge status={scrim.scoringMode} />
                 <Badge variant="muted">
                   <MapPin className="h-3 w-3" /> {scrim.map}
@@ -219,7 +232,7 @@ export default function ScrimDetailPage() {
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Users className="h-4 w-4 text-[#38bdf8]" />
-                  {scrim.approvedCount}/{scrim.maxTeamSlots} Approved ({scrim.availableSlots} open)
+                  {scrim.approvedCount}/{scrim.maxTeamSlots} Approved (Min {scrim.minTeamSlots || 2} · {scrim.availableSlots} open)
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Trophy className="h-4 w-4 text-amber-300" />
@@ -234,6 +247,11 @@ export default function ScrimDetailPage() {
                 Team Registration
               </p>
 
+              {scrim.status === "cancelled" && scrim.cancellationReason && (
+                <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  {scrim.cancellationReason}
+                </div>
+              )}
               {myRegistration ? (
                 <div className="mt-3 space-y-3">
                   <div className="flex items-center justify-between">
@@ -315,7 +333,11 @@ export default function ScrimDetailPage() {
                 </div>
               ) : (
                 <p className="mt-3 text-xs text-[#98a2b3]">
-                  {scrim.status !== "registration_open"
+                  {scrim.status === "cancelled"
+                    ? "This scrim was cancelled. Registration is closed."
+                    : hasStarted || scrim.status === "ongoing"
+                    ? "This scrim has already begun. Registration is closed."
+                    : scrim.status !== "registration_open"
                     ? "Registration is closed for this scrim."
                     : deadlinePassed
                     ? "The registration deadline has passed."

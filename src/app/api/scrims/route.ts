@@ -11,10 +11,12 @@ import { Scrim } from "@/models/Scrim";
 import { ScrimRegistration } from "@/models/ScrimRegistration";
 import { recordAudit } from "@/services/audit";
 import { getGlobalDefaultScoringConfig } from "@/services/scoring";
+import { syncAllPendingScrimLifecycles } from "@/services/scrim-lifecycle";
 
 export async function GET(request: NextRequest) {
   try {
     await connectDB();
+    await syncAllPendingScrimLifecycles();
     const user = await getCurrentUser();
     const isAdmin = user?.role === "admin";
 
@@ -98,6 +100,7 @@ export async function GET(request: NextRequest) {
           registrationDeadline: s.registrationDeadline,
           matchStartTime: s.matchStartTime,
           numberOfMatches: s.numberOfMatches,
+          minTeamSlots: s.minTeamSlots || 2,
           maxTeamSlots: s.maxTeamSlots,
           approvedCount: counts.approved,
           pendingCount: counts.pending,
@@ -105,6 +108,8 @@ export async function GET(request: NextRequest) {
           entryFee: s.entryFee,
           prizePool: s.prizePool,
           status: s.status,
+          startMode: s.startMode || "auto",
+          cancellationReason: s.cancellationReason || "",
           requireApproval: s.requireApproval,
           scoringMode: s.scoringMode,
           scoringName: s.scoringConfigSnapshot?.name || "Standard Scoring",
@@ -169,11 +174,13 @@ export async function POST(request: NextRequest) {
             registrationDeadline: regDeadline,
             matchStartTime: data.matchStartTime,
             numberOfMatches: data.numberOfMatches,
+            minTeamSlots: data.minTeamSlots,
             maxTeamSlots: data.maxTeamSlots,
             entryFee: data.entryFee,
             prizePool: data.prizePool,
             rules: data.rules,
             status: data.status,
+            startMode: data.startMode,
             requireApproval: data.requireApproval,
             scoringMode: data.scoringMode,
             scoringConfigSnapshot: scoringSnapshot,

@@ -22,6 +22,7 @@ const NAV_LINKS = [
   { href: "/point-tables", label: "Point Tables" },
   { href: "/rankings", label: "Rankings" },
   { href: "/teams", label: "Teams" },
+  { href: "/guide", label: "Guide" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];

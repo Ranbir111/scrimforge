@@ -55,6 +55,11 @@ export function Footer() {
           </h4>
           <ul className="mt-3 space-y-2 text-sm text-[#98a2b3]">
             <li>
+              <Link href="/guide" className="hover:text-[#00ff88]">
+                User Guide
+              </Link>
+            </li>
+            <li>
               <Link href="/about" className="hover:text-[#00ff88]">
                 About Us
               </Link>

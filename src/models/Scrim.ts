@@ -23,11 +23,15 @@ export interface IScrim extends Document {
   registrationDeadline: Date;
   matchStartTime: string;
   numberOfMatches: number;
+  minTeamSlots: number;
   maxTeamSlots: number;
   entryFee: number;
   prizePool: number;
   rules: string;
   status: ScrimStatus;
+  startMode: "auto" | "manual";
+  cancellationReason: string;
+  cancelledAt?: Date | null;
   requireApproval: boolean;
   scoringMode: ScoringMode;
   scoringConfigSnapshot: ScoringConfigSnapshot;
@@ -82,6 +86,7 @@ const ScrimSchema = new Schema<IScrim>(
     registrationDeadline: { type: Date, required: true },
     matchStartTime: { type: String, required: true, trim: true },
     numberOfMatches: { type: Number, required: true, min: 1, max: 20 },
+    minTeamSlots: { type: Number, default: 2, min: 2, max: 48 },
     maxTeamSlots: { type: Number, required: true, min: 2, max: 48 },
     entryFee: { type: Number, default: 0, min: 0 },
     prizePool: { type: Number, default: 0, min: 0 },
@@ -92,6 +97,13 @@ const ScrimSchema = new Schema<IScrim>(
       default: "draft",
       index: true,
     },
+    startMode: {
+      type: String,
+      enum: ["auto", "manual"],
+      default: "auto",
+    },
+    cancellationReason: { type: String, default: "", maxlength: 500 },
+    cancelledAt: { type: Date, default: null },
     requireApproval: { type: Boolean, default: true },
     scoringMode: { type: String, enum: SCORING_MODES, default: "standard" },
     scoringConfigSnapshot: { type: ScoringSnapshotSchema, required: true },

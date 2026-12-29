@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           "/rankings",
           "/teams",
           "/teams/",
+          "/guide",
           "/about",
           "/contact",
         ],

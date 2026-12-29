@@ -26,10 +26,13 @@ interface AdminScrim {
   date: string;
   matchStartTime: string;
   numberOfMatches: number;
+  minTeamSlots: number;
   maxTeamSlots: number;
   approvedCount: number;
   pendingCount: number;
   status: string;
+  startMode?: "auto" | "manual";
+  cancellationReason?: string;
   scoringMode: "standard" | "custom";
   scoringName: string;
 }
@@ -47,12 +50,14 @@ export default function AdminScrimsPage() {
     registrationDeadline: new Date(Date.now() + 43200000).toISOString().slice(0, 16),
     matchStartTime: "19:00",
     numberOfMatches: 3,
+    minTeamSlots: 2,
     maxTeamSlots: 12,
     entryFee: 0,
     prizePool: 100,
     rules:
       "1. No emulators, scripts, or third-party hacks.\n2. All 4 registered main players must join the custom room 10 minutes before match start.\n3. Admin decisions are final after reviewing match replays.",
     status: "registration_open" as (typeof SCRIM_STATUSES)[number],
+    startMode: "auto" as "auto" | "manual",
     requireApproval: true,
     scoringMode: "standard" as "standard" | "custom",
     featured: false,
@@ -87,6 +92,7 @@ export default function AdminScrimsPage() {
       const payload = {
         ...form,
         numberOfMatches: Number(form.numberOfMatches),
+        minTeamSlots: Number(form.minTeamSlots),
         maxTeamSlots: Number(form.maxTeamSlots),
         entryFee: Number(form.entryFee),
         prizePool: Number(form.prizePool),
@@ -200,6 +206,10 @@ export default function AdminScrimsPage() {
                   <input type="number" min={1} max={20} className="sf-input" value={form.numberOfMatches} onChange={(e) => setForm({ ...form, numberOfMatches: Number(e.target.value) })} />
                 </div>
                 <div>
+                  <label className="sf-label">Min Teams (Auto-Cancel Below)</label>
+                  <input type="number" min={2} max={48} className="sf-input" value={form.minTeamSlots} onChange={(e) => setForm({ ...form, minTeamSlots: Number(e.target.value) })} />
+                </div>
+                <div>
                   <label className="sf-label">Max Team Slots</label>
                   <input type="number" min={2} max={48} className="sf-input" value={form.maxTeamSlots} onChange={(e) => setForm({ ...form, maxTeamSlots: Number(e.target.value) })} />
                 </div>
@@ -207,6 +217,13 @@ export default function AdminScrimsPage() {
                   <label className="sf-label">Initial Status</label>
                   <select className="sf-input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as typeof form.status })}>
                     {SCRIM_STATUSES.map((s) => <option key={s} value={s}>{SCRIM_STATUS_LABELS[s]}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="sf-label">Start Mode</label>
+                  <select className="sf-input" value={form.startMode} onChange={(e) => setForm({ ...form, startMode: e.target.value as "auto" | "manual" })}>
+                    <option value="auto">Auto Start at Scheduled Time</option>
+                    <option value="manual">Manual Start (Admin)</option>
                   </select>
                 </div>
                 <div>
@@ -368,6 +385,7 @@ export default function AdminScrimsPage() {
                   </td>
                   <td className="px-3 py-3 text-center text-xs">
                     <span className="font-semibold text-[#00ff88]">{s.approvedCount}</span>/{s.maxTeamSlots}
+                    <span className="block text-[10px] text-[#667085]">Min {s.minTeamSlots || 2}</span>
                     {s.pendingCount > 0 && <span className="ml-1 text-amber-300">({s.pendingCount} pending)</span>}
                   </td>
                   <td className="px-3 py-3 text-center">
@@ -380,6 +398,9 @@ export default function AdminScrimsPage() {
                         <option key={st} value={st}>{SCRIM_STATUS_LABELS[st]}</option>
                       ))}
                     </select>
+                    <span className="mt-1 block text-[10px] uppercase text-[#667085]">
+                      {s.startMode === "manual" ? "Manual Start" : "Auto Start"}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-right space-x-2">
                     <Link href={`/admin/matches?scrimId=${s.id}`} className="text-xs font-semibold text-[#00ff88] hover:underline">

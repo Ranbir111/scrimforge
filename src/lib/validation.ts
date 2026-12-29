@@ -161,7 +161,7 @@ export const scoringConfigSchema = z.object({
   description: z.string().trim().max(300).optional().default(""),
 });
 
-export const createScrimSchema = z.object({
+const baseScrimSchema = z.object({
   name: z.string().trim().min(3, "Scrim name is required").max(100),
   description: z.string().trim().min(10, "Description is required").max(2000),
   map: z.enum(FREE_FIRE_MAPS),
@@ -169,11 +169,13 @@ export const createScrimSchema = z.object({
   registrationDeadline: z.string().min(1, "Registration deadline is required"),
   matchStartTime: z.string().min(1, "Match start time is required"),
   numberOfMatches: z.number().int().min(1).max(20),
+  minTeamSlots: z.number().int().min(2).max(48).default(2),
   maxTeamSlots: z.number().int().min(2).max(48),
   entryFee: z.number().min(0).max(10000).default(0),
   prizePool: z.number().min(0).max(1000000).default(0),
   rules: z.string().trim().min(5, "Rules are required").max(5000),
   status: z.enum(SCRIM_STATUSES).default("draft"),
+  startMode: z.enum(["auto", "manual"]).default("auto"),
   requireApproval: z.boolean().default(true),
   scoringMode: z.enum(SCORING_MODES).default("standard"),
   scoringConfig: scoringConfigSchema.optional(),
@@ -181,7 +183,15 @@ export const createScrimSchema = z.object({
   bannerImage: safeUrlSchema,
 });
 
-export const updateScrimSchema = createScrimSchema.partial();
+export const createScrimSchema = baseScrimSchema.refine(
+  (d) => d.minTeamSlots <= d.maxTeamSlots,
+  {
+    path: ["minTeamSlots"],
+    message: "Minimum team slots cannot exceed maximum team slots.",
+  }
+);
+
+export const updateScrimSchema = baseScrimSchema.partial();
 
 export const matchRoomSchema = z.object({
   roomId: z.string().trim().min(1, "Room ID is required").max(50),

@@ -241,11 +241,13 @@ async function run() {
       registrationDeadline: deadline,
       matchStartTime: "20:00",
       numberOfMatches: 3,
+      minTeamSlots: 2,
       maxTeamSlots: 12,
       entryFee: 0,
       prizePool: 250,
       rules: "1. Mobile devices only.\n2. All 4 registered main players must be present.\n3. No teaming, bugs, or scripts.",
       status: "registration_open",
+      startMode: "auto",
       requireApproval: true,
       scoringMode: "standard",
       scoringConfigSnapshot: {

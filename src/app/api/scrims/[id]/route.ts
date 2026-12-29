@@ -10,6 +10,7 @@ import { PointTable } from "@/models/PointTable";
 import { Scrim } from "@/models/Scrim";
 import { ScrimRegistration } from "@/models/ScrimRegistration";
 import { recordAudit } from "@/services/audit";
+import { syncScrimLifecycle } from "@/services/scrim-lifecycle";
 
 export async function GET(
   _request: NextRequest,
@@ -28,6 +29,11 @@ export async function GET(
     if (scrim.status === "draft" && !isAdmin) {
       return fail("Scrim not found.", 404);
     }
+
+    const lifecycle = await syncScrimLifecycle(scrim);
+    const effectiveStatus = lifecycle.status;
+    const effectiveCancelReason = lifecycle.cancellationReason;
+    const effectiveCancelledAt = lifecycle.cancelledAt;
 
     // Explicitly exclude private room credentials
     const [matches, registrations, approvedCount, pendingCount, overallTable, matchTables] =
@@ -103,6 +109,7 @@ export async function GET(
         registrationDeadline: scrim.registrationDeadline,
         matchStartTime: scrim.matchStartTime,
         numberOfMatches: scrim.numberOfMatches,
+        minTeamSlots: scrim.minTeamSlots || 2,
         maxTeamSlots: scrim.maxTeamSlots,
         approvedCount,
         pendingCount,
@@ -110,7 +117,10 @@ export async function GET(
         entryFee: scrim.entryFee,
         prizePool: scrim.prizePool,
         rules: scrim.rules,
-        status: scrim.status,
+        status: effectiveStatus,
+        startMode: scrim.startMode || "auto",
+        cancellationReason: effectiveCancelReason,
+        cancelledAt: effectiveCancelledAt,
         requireApproval: scrim.requireApproval,
         scoringMode: scrim.scoringMode,
         scoringConfigSnapshot: scrim.scoringConfigSnapshot,
@@ -199,11 +209,16 @@ export async function PATCH(
       scrim.registrationDeadline = new Date(data.registrationDeadline);
     }
     if (data.matchStartTime !== undefined) scrim.matchStartTime = data.matchStartTime;
+    if (data.minTeamSlots !== undefined) scrim.minTeamSlots = data.minTeamSlots;
     if (data.maxTeamSlots !== undefined) scrim.maxTeamSlots = data.maxTeamSlots;
+    if (scrim.minTeamSlots > scrim.maxTeamSlots) {
+      return fail("Minimum team slots cannot exceed maximum team slots.", 400);
+    }
     if (data.entryFee !== undefined) scrim.entryFee = data.entryFee;
     if (data.prizePool !== undefined) scrim.prizePool = data.prizePool;
     if (data.rules !== undefined) scrim.rules = data.rules;
     if (data.status !== undefined) scrim.status = data.status;
+    if (data.startMode !== undefined) scrim.startMode = data.startMode;
     if (data.requireApproval !== undefined) scrim.requireApproval = data.requireApproval;
     if (data.featured !== undefined) scrim.featured = data.featured;
     if (data.bannerImage !== undefined) scrim.bannerImage = data.bannerImage;

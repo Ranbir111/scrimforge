@@ -30,6 +30,7 @@ import { Scrim } from "@/models/Scrim";
 import { ScrimRegistration } from "@/models/ScrimRegistration";
 import { Team } from "@/models/Team";
 import { User } from "@/models/User";
+import { syncAllPendingScrimLifecycles } from "@/services/scrim-lifecycle";
 
 export const metadata: Metadata = buildMetadata({
   title: "SCRIMFORGE — Free Fire Scrim & Free Fire Tournaments Platform",
@@ -62,6 +63,7 @@ export const dynamic = "force-dynamic";
 async function loadHomeData() {
   try {
     await connectDB();
+    await syncAllPendingScrimLifecycles();
     const [
       playersCount,
       teamsCount,

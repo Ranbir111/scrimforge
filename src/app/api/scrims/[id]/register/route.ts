@@ -10,6 +10,7 @@ import { Team } from "@/models/Team";
 import { User } from "@/models/User";
 import { recordAudit } from "@/services/audit";
 import { createNotification, notifyTeamMembers, notifyUsers } from "@/services/notifications";
+import { getScrimStartDateTime, syncScrimLifecycle } from "@/services/scrim-lifecycle";
 
 export async function POST(
   request: NextRequest,
@@ -28,6 +29,30 @@ export async function POST(
       const scrim = await scrimQuery;
       if (!scrim) {
         throw Object.assign(new Error("Scrim not found."), { status: 404 });
+      }
+
+      const lifecycle = await syncScrimLifecycle(scrim, session);
+      scrim.status = lifecycle.status;
+      scrim.cancellationReason = lifecycle.cancellationReason;
+
+      if (scrim.status === "cancelled") {
+        throw Object.assign(
+          new Error(
+            scrim.cancellationReason ||
+              "This scrim has been cancelled and is no longer accepting registrations."
+          ),
+          { status: 400 }
+        );
+      }
+
+      const startAt = getScrimStartDateTime(scrim.date, scrim.matchStartTime);
+      if (new Date() >= startAt || scrim.status === "ongoing" || scrim.status === "completed") {
+        throw Object.assign(
+          new Error(
+            "This scrim has already begun. No registrations are allowed after the start time."
+          ),
+          { status: 400 }
+        );
       }
 
       if (scrim.status !== "registration_open") {
