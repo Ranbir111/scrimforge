@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, type UserRole } from "./constants";
 import { connectDB } from "./db";
@@ -126,8 +126,21 @@ export function serializeUser(user: IUser): SafeUser {
  */
 export async function getCurrentUser(): Promise<IUser | null> {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    let token: string | undefined;
+
+    // 1. Check Authorization: Bearer <token> (used by React Native mobile app)
+    const headerStore = await headers();
+    const authHeader = headerStore.get("authorization");
+    if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+      token = authHeader.slice(7).trim();
+    }
+
+    // 2. Fallback to httpOnly session cookie (used by Web app)
+    if (!token) {
+      const cookieStore = await cookies();
+      token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    }
+
     if (!token) return null;
 
     const payload = await verifySessionToken(token);

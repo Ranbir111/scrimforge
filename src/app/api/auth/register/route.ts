@@ -104,9 +104,11 @@ export async function POST(request: NextRequest) {
       process.env.NODE_ENV !== "production" &&
       process.env.DEV_AUTO_SHOW_LINKS === "true";
 
+    const isMobile = request.headers.get("x-client-platform") === "mobile";
     const response = ok(
       {
         user: serializeUser(user),
+        ...(isMobile ? { token } : {}),
         emailSent: mailResult.sent,
         emailProvider: mailResult.provider,
         ...(process.env.NODE_ENV !== "production" && mailResult.previewUrl

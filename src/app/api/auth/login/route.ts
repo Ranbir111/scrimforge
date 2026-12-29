@@ -51,7 +51,11 @@ export async function POST(request: NextRequest) {
       tokenVersion: user.tokenVersion ?? 0,
     });
 
-    const response = ok({ user: serializeUser(user) });
+    const isMobile = request.headers.get("x-client-platform") === "mobile";
+    const response = ok({
+      user: serializeUser(user),
+      ...(isMobile ? { token } : {}),
+    });
     attachSessionCookie(response, token);
     return response;
   } catch (error) {
