@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   Crosshair,
+  Download,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -80,6 +81,17 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="border-[#00ff88]/30 text-[#00ff88] hover:bg-[#00ff88]/10"
+          >
+            <a href="/downloads/scrimforge-app.apk" download="scrimforge-app.apk">
+              <Download className="h-3.5 w-3.5" />
+              Get APK
+            </a>
+          </Button>
           {user ? (
             <>
               <Link
@@ -158,6 +170,17 @@ export function Navbar() {
             ))}
           </div>
           <div className="mt-4 flex flex-col gap-2 border-t border-white/[0.08] pt-4">
+            <Button
+              asChild
+              variant="outline"
+              className="border-[#00ff88]/35 text-[#00ff88]"
+              onClick={() => setOpen(false)}
+            >
+              <a href="/downloads/scrimforge-app.apk" download="scrimforge-app.apk">
+                <Download className="h-4 w-4" />
+                Download Android App (APK)
+              </a>
+            </Button>
             {user ? (
               <>
                 <Button asChild onClick={() => setOpen(false)}>

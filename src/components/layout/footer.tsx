@@ -79,6 +79,15 @@ export function Footer() {
                 Sign In
               </Link>
             </li>
+            <li>
+              <a
+                href="/downloads/scrimforge-app.apk"
+                download="scrimforge-app.apk"
+                className="font-semibold text-[#00ff88] hover:underline"
+              >
+                Download Android App (APK)
+              </a>
+            </li>
           </ul>
         </div>
       </div>

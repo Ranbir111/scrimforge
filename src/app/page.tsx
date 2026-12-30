@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Calendar,
   Crosshair,
+  Download,
   Flame,
   HelpCircle,
   MapPin,
@@ -243,6 +244,17 @@ export default async function HomePage() {
                   <Swords className="h-5 w-5" />
                   Explore Scrims
                 </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="w-full sm:w-auto px-7 border-[#00ff88]/35 text-[#00ff88] hover:bg-[#00ff88]/10"
+              >
+                <a href="/downloads/scrimforge-app.apk" download="scrimforge-app.apk">
+                  <Download className="h-5 w-5" />
+                  Download App (APK)
+                </a>
               </Button>
             </div>
           </div>
